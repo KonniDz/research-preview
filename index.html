@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <base href="./github-pages-link-only/">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta name="referrer" content="no-referrer">
+  <title>Research portfolio</title>
+  <style>
+    :root { color-scheme: light; }
+    body { margin: 0; background: #fafbf8; color: #182330; font: 1rem/1.6 system-ui, sans-serif; }
+    main { max-width: 34rem; margin: 18vh auto 0; padding: 0 1.5rem; }
+    h1 { margin: 0 0 1rem; font: normal clamp(2rem, 6vw, 3.25rem)/1.1 Georgia, serif; }
+    p { margin: 0; }
+    .media-view { display: grid; min-height: 100vh; place-items: center; background: #101010; }
+    .media-view video { width: 100%; max-height: 100vh; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Research portfolio</h1>
+    <p id="access-status" role="status">A private viewing link is required to open this portfolio. If you received one, open the full link you were sent.</p>
+    <noscript>Enable JavaScript to open a private viewing link.</noscript>
+  </main>
+  <script>
+  (async () => {
+    const fragment = new URLSearchParams(location.hash.slice(1));
+    const encodedKey = fragment.get('key');
+    const media = fragment.get('media');
+    function syncView() {
+      const next = new URLSearchParams(location.hash.slice(1));
+      if (next.get('key') !== encodedKey || next.get('media') !== media) location.reload();
+    }
+    window.addEventListener('hashchange', syncView);
+    if (!encodedKey) return;
+    const status = document.getElementById('access-status');
+    if (!/^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/.test(encodedKey)) {
+      status.textContent = 'This viewing link is incomplete. Open the full private link you were sent.';
+      return;
+    }
+    if (!window.crypto?.subtle) {
+      status.textContent = 'Open this link over HTTPS in a browser that supports encrypted pages.';
+      return;
+    }
+
+    const base = new URL('./', document.baseURI);
+    function bytes(value) {
+      if (Uint8Array.fromBase64) return Uint8Array.fromBase64(value);
+      const binary = atob(value);
+      const result = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) result[i] = binary.charCodeAt(i);
+      return result;
+    }
+
+    async function readPart(id, key) {
+      const script = document.createElement('script');
+      script.src = new URL('part-' + id + '.js', base).href;
+      script.referrerPolicy = 'no-referrer';
+      let sealed;
+      try {
+        await new Promise((resolve, reject) => {
+          script.onload = resolve;
+          script.onerror = () => reject(new Error('File unavailable'));
+          document.head.append(script);
+        });
+        sealed = bytes(script.envelope);
+      } finally {
+        delete script.envelope;
+        script.remove();
+      }
+      return crypto.subtle.decrypt({
+        name: 'AES-GCM', iv: sealed.subarray(0, 12),
+        additionalData: new TextEncoder().encode('view-v1-' + id)
+      }, key, sealed.subarray(12));
+    }
+
+    try {
+      status.textContent = 'Opening portfolio…';
+      const raw = bytes(encodedKey.replace(/-/g, '+').replace(/_/g, '/'));
+      const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+      const urls = new Map();
+      window.privateView = {
+        objectUrl(id, mime) {
+          if (!urls.has(id)) {
+            const result = readPart(id, key)
+              .then(data => URL.createObjectURL(new Blob([data], { type: mime })))
+              .catch(error => { urls.delete(id); throw error; });
+            urls.set(id, result);
+          }
+          return urls.get(id);
+        },
+        section() {
+          return new URLSearchParams(location.hash.slice(1)).get('section') || '';
+        },
+        linkTo(destination) {
+          const url = new URL(location.href);
+          const params = new URLSearchParams({key: encodedKey, ...destination});
+          url.hash = params.toString();
+          return url.href;
+        }
+      };
+      if (media !== null) {
+        if (!/^[1-9]\d*$/.test(media)) throw new Error('Invalid media part');
+        const player = document.createElement('video');
+        player.src = await privateView.objectUrl(media, 'video/mp4');
+        player.controls = true;
+        player.autoplay = true;
+        player.muted = true;
+        player.playsInline = true;
+        player.setAttribute('aria-label', 'Shared video');
+        document.title = 'Shared video';
+        document.body.className = 'media-view';
+        document.body.replaceChildren(player);
+        return;
+      }
+      const html = new TextDecoder().decode(await readPart(0, key));
+      document.open();
+      document.write(html);
+      document.close();
+      // Reattach the listener that document.open() removed with the public page.
+      window.addEventListener('hashchange', syncView);
+    } catch (error) {
+      status.textContent = 'The portfolio could not be opened. Check that you have the full private viewing link and try again.';
+    }
+  })();
+  </script>
+</body>
+</html>

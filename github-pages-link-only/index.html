@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow, noarchive">
   <meta name="referrer" content="no-referrer">
-  <title>Shared draft</title>
+  <title>Research portfolio</title>
   <style>
     :root { color-scheme: light; }
-    body { margin: 0; background: #fafbf8; color: #252b2b; font: 1rem/1.6 system-ui, sans-serif; }
-    main { max-width: 32rem; margin: min(18vh, 8rem) auto; padding: 1.5rem; }
-    h1 { font: 2.2rem/1.2 Georgia, serif; margin: 0 0 .75rem; }
+    body { margin: 0; background: #fafbf8; color: #182330; font: 1rem/1.6 system-ui, sans-serif; }
+    main { max-width: 34rem; margin: 18vh auto 0; padding: 0 1.5rem; }
+    h1 { margin: 0 0 1rem; font: normal clamp(2rem, 6vw, 3.25rem)/1.1 Georgia, serif; }
     p { margin: 0; }
     .media-view { display: grid; min-height: 100vh; place-items: center; background: #101010; }
     .media-view video { width: 100%; max-height: 100vh; }
@@ -18,18 +18,24 @@
 </head>
 <body>
   <main>
-    <h1>Shared draft</h1>
-    <p id="access-status" role="status">Open the complete sharing link to view this draft.</p>
-    <noscript>Enable JavaScript to open the draft.</noscript>
+    <h1>Research portfolio</h1>
+    <p id="access-status" role="status">A private viewing link is required to open this portfolio. If you received one, open the full link you were sent.</p>
+    <noscript>Enable JavaScript to open a private viewing link.</noscript>
   </main>
   <script>
   (async () => {
     const fragment = new URLSearchParams(location.hash.slice(1));
     const encodedKey = fragment.get('key');
+    const media = fragment.get('media');
+    function syncView() {
+      const next = new URLSearchParams(location.hash.slice(1));
+      if (next.get('key') !== encodedKey || next.get('media') !== media) location.reload();
+    }
+    window.addEventListener('hashchange', syncView);
     if (!encodedKey) return;
     const status = document.getElementById('access-status');
     if (!/^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/.test(encodedKey)) {
-      status.textContent = 'This sharing link is incomplete. Ask for a fresh copy.';
+      status.textContent = 'This viewing link is incomplete. Open the full private link you were sent.';
       return;
     }
     if (!window.crypto?.subtle) {
@@ -37,7 +43,7 @@
       return;
     }
 
-    const base = new URL('./', location.href);
+    const base = new URL('./', document.baseURI);
     function bytes(value) {
       if (Uint8Array.fromBase64) return Uint8Array.fromBase64(value);
       const binary = atob(value);
@@ -69,7 +75,7 @@
     }
 
     try {
-      status.textContent = 'Opening draft…';
+      status.textContent = 'Opening portfolio…';
       const raw = bytes(encodedKey.replace(/-/g, '+').replace(/_/g, '/'));
       const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
       const urls = new Map();
@@ -93,7 +99,6 @@
           return url.href;
         }
       };
-      const media = fragment.get('media');
       if (media !== null) {
         if (!/^[1-9]\d*$/.test(media)) throw new Error('Invalid media part');
         const player = document.createElement('video');
@@ -112,8 +117,10 @@
       document.open();
       document.write(html);
       document.close();
+      // Reattach the listener that document.open() removed with the public page.
+      window.addEventListener('hashchange', syncView);
     } catch (error) {
-      status.textContent = 'The draft could not be opened. Check the complete link and try again.';
+      status.textContent = 'The portfolio could not be opened. Check that you have the full private viewing link and try again.';
     }
   })();
   </script>
