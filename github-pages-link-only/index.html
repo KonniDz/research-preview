@@ -3,33 +3,47 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fafbf8">
   <meta name="robots" content="noindex, nofollow, noarchive">
   <meta name="referrer" content="no-referrer">
   <title>Research portfolio</title>
-  <style>
-    :root { color-scheme: light; }
-    body { margin: 0; background: #fafbf8; color: #182330; font: 1rem/1.6 system-ui, sans-serif; }
-    main { max-width: 34rem; margin: 18vh auto 0; padding: 0 1.5rem; }
-    h1 { margin: 0 0 1rem; font: normal clamp(2rem, 6vw, 3.25rem)/1.1 Georgia, serif; }
-    p { margin: 0; }
-    .opening main { width: min(88%, 1190px); max-width: none; margin: 0 auto; padding: 1.25rem 0; border-bottom: 1px solid #c8cfd4; }
-    .opening h1 { display: none; }
+  <script>
+    if (new URLSearchParams(location.hash.slice(1)).get('key')) {
+      document.documentElement.classList.add('checking-link');
+    }
+  </script>
+  <style id="access-style">
+    :root { color-scheme: light; background: #fafbf8; }
+    body { margin: 0; }
+    #access-screen { display: flow-root; background: #fafbf8; color: #182330; font: 1rem/1.6 system-ui, sans-serif; }
+    .checking-link #access-screen { visibility: hidden; }
+    #access-screen .access-inner { max-width: 34rem; margin: 18vh auto 0; padding: 0 1.5rem; }
+    #access-screen h1 { margin: 0 0 1rem; font: normal clamp(2rem, 6vw, 3.25rem)/1.1 Georgia, serif; }
+    #access-status { margin: 0; }
+    #access-screen.opening .access-inner { box-sizing: border-box; width: min(88%, 1190px); max-width: none; margin: 0 auto; padding: 1.25rem 0; border-bottom: 1px solid #c8cfd4; }
+    #access-screen.opening h1 { display: none; }
     .opening #access-status { display: flex; align-items: center; gap: .65rem; min-height: 1.9rem; color: #465365; }
-    .opening #access-status::before { content: ""; width: .8rem; height: .8rem; border: 2px solid #c8cfd4; border-top-color: #233f9b; border-radius: 50%; }
+    .opening #access-status::before { box-sizing: content-box; content: ""; width: .8rem; height: .8rem; border: 2px solid #c8cfd4; border-top-color: #233f9b; border-radius: 50%; }
+    #access-screen.cover { position: fixed; inset: 0; z-index: 10; pointer-events: none; }
+    #access-screen.cover .access-inner { animation: none; }
     @media (prefers-reduced-motion: no-preference) {
+      .opening .access-inner { animation: loading-in 180ms ease 240ms both; }
+      @keyframes loading-in { from { opacity: 0; } to { opacity: 1; } }
       .opening #access-status::before { animation: spin .9s linear infinite; }
       @keyframes spin { to { transform: rotate(1turn); } }
     }
-    @media (max-width: 800px) { .opening main { width: 91%; } }
+    @media (max-width: 800px) { #access-screen.opening .access-inner { width: 91%; } }
     .media-view { display: grid; min-height: 100vh; place-items: center; background: #101010; }
     .media-view video { width: 100%; max-height: 100vh; }
   </style>
 </head>
 <body>
-  <main>
-    <h1>Research portfolio</h1>
-    <p id="access-status" role="status">A private viewing link is required to open this portfolio. If you received one, open the full link you were sent.</p>
-    <noscript>Enable JavaScript to open a private viewing link.</noscript>
+  <main id="access-screen">
+    <div class="access-inner">
+      <h1>Research portfolio</h1>
+      <p id="access-status" role="status">A private viewing link is required to open this portfolio. If you received one, open the full link you were sent.</p>
+      <noscript>Enable JavaScript to open a private viewing link.</noscript>
+    </div>
   </main>
   <script>
   (async () => {
@@ -41,7 +55,9 @@
       if (next.get('key') !== encodedKey || next.get('media') !== media) location.reload();
     }
     window.addEventListener('hashchange', syncView);
+    document.documentElement.classList.remove('checking-link');
     if (!encodedKey) return;
+    const screen = document.getElementById('access-screen');
     const status = document.getElementById('access-status');
     if (!/^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/.test(encodedKey)) {
       status.textContent = 'This viewing link is incomplete. Open the full private link you were sent.';
@@ -84,7 +100,7 @@
     }
 
     try {
-      document.body.classList.add('opening');
+      screen.classList.add('opening');
       status.textContent = 'Opening portfolio…';
       const raw = bytes(encodedKey.replace(/-/g, '+').replace(/_/g, '/'));
       const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
@@ -124,13 +140,38 @@
         return;
       }
       const html = new TextDecoder().decode(await readPart(0, key));
+      // Keep the current loading frame above the document swap, including its opacity on fast opens.
+      const smoothEntry = matchMedia('(prefers-reduced-motion: no-preference)').matches && !!screen.animate;
+      const style = document.getElementById('access-style');
+      if (smoothEntry) {
+        const inner = screen.querySelector('.access-inner');
+        inner.style.opacity = getComputedStyle(inner).opacity;
+        screen.classList.add('cover');
+        screen.setAttribute('aria-hidden', 'true');
+      }
       document.open();
       document.write(html);
       document.close();
       // Reattach the listener that document.open() removed with the public page.
       window.addEventListener('hashchange', syncView);
+      if (smoothEntry) {
+        document.head.append(style);
+        document.body.append(screen);
+        try {
+          // The new layout is painted behind the cover while its inline fonts and first image become ready.
+          document.body.getBoundingClientRect();
+          const ready = Promise.all([document.fonts.ready, document.images[0]?.decode?.().catch(() => {})]);
+          await Promise.race([ready, new Promise(resolve => setTimeout(resolve, 160))]);
+          await screen.animate([{ opacity: 1 }, { opacity: 0 }], {
+            duration: 520, easing: 'cubic-bezier(.32,0,.2,1)', fill: 'forwards'
+          }).finished;
+        } finally {
+          screen.remove();
+          style.remove();
+        }
+      }
     } catch (error) {
-      document.body.classList.remove('opening');
+      screen.classList.remove('opening');
       status.textContent = 'The portfolio could not be opened. Check that you have the full private viewing link and try again.';
     }
   })();
