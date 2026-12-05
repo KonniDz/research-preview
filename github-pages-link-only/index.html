@@ -12,6 +12,15 @@
     main { max-width: 34rem; margin: 18vh auto 0; padding: 0 1.5rem; }
     h1 { margin: 0 0 1rem; font: normal clamp(2rem, 6vw, 3.25rem)/1.1 Georgia, serif; }
     p { margin: 0; }
+    .opening main { width: min(88%, 1190px); max-width: none; margin: 0 auto; padding: 1.25rem 0; border-bottom: 1px solid #c8cfd4; }
+    .opening h1 { display: none; }
+    .opening #access-status { display: flex; align-items: center; gap: .65rem; min-height: 1.9rem; color: #465365; }
+    .opening #access-status::before { content: ""; width: .8rem; height: .8rem; border: 2px solid #c8cfd4; border-top-color: #233f9b; border-radius: 50%; }
+    @media (prefers-reduced-motion: no-preference) {
+      .opening #access-status::before { animation: spin .9s linear infinite; }
+      @keyframes spin { to { transform: rotate(1turn); } }
+    }
+    @media (max-width: 800px) { .opening main { width: 91%; } }
     .media-view { display: grid; min-height: 100vh; place-items: center; background: #101010; }
     .media-view video { width: 100%; max-height: 100vh; }
   </style>
@@ -75,6 +84,7 @@
     }
 
     try {
+      document.body.classList.add('opening');
       status.textContent = 'Opening portfolio…';
       const raw = bytes(encodedKey.replace(/-/g, '+').replace(/_/g, '/'));
       const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
@@ -120,6 +130,7 @@
       // Reattach the listener that document.open() removed with the public page.
       window.addEventListener('hashchange', syncView);
     } catch (error) {
+      document.body.classList.remove('opening');
       status.textContent = 'The portfolio could not be opened. Check that you have the full private viewing link and try again.';
     }
   })();
