@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta name="referrer" content="no-referrer">
+  <title>Shared draft</title>
+  <style>
+    :root { color-scheme: light; }
+    body { margin: 0; background: #fafbf8; color: #252b2b; font: 1rem/1.6 system-ui, sans-serif; }
+    main { max-width: 32rem; margin: min(18vh, 8rem) auto; padding: 1.5rem; }
+    h1 { font: 2.2rem/1.2 Georgia, serif; margin: 0 0 .75rem; }
+    p { margin: 0; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Shared draft</h1>
+    <p id="access-status" role="status">Open the complete sharing link to view this draft.</p>
+    <noscript>Enable JavaScript to open the draft.</noscript>
+  </main>
+  <script>
+  (async () => {
+    const fragment = new URLSearchParams(location.hash.slice(1));
+    const encodedKey = fragment.get('key');
+    if (!encodedKey) return;
+    const status = document.getElementById('access-status');
+    if (!/^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/.test(encodedKey)) {
+      status.textContent = 'This sharing link is incomplete. Ask for a fresh copy.';
+      return;
+    }
+    if (!window.crypto?.subtle) {
+      status.textContent = 'Open this link over HTTPS in a browser that supports encrypted pages.';
+      return;
+    }
+
+    const base = new URL('./', location.href);
+    function bytes(value) {
+      if (Uint8Array.fromBase64) return Uint8Array.fromBase64(value);
+      const binary = atob(value);
+      const result = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) result[i] = binary.charCodeAt(i);
+      return result;
+    }
+
+    async function readPart(id, key) {
+      const script = document.createElement('script');
+      script.src = new URL('part-' + id + '.js', base).href;
+      script.referrerPolicy = 'no-referrer';
+      let sealed;
+      try {
+        await new Promise((resolve, reject) => {
+          script.onload = resolve;
+          script.onerror = () => reject(new Error('File unavailable'));
+          document.head.append(script);
+        });
+        sealed = bytes(script.envelope);
+      } finally {
+        delete script.envelope;
+        script.remove();
+      }
+      return crypto.subtle.decrypt({
+        name: 'AES-GCM', iv: sealed.subarray(0, 12),
+        additionalData: new TextEncoder().encode('view-v1-' + id)
+      }, key, sealed.subarray(12));
+    }
+
+    try {
+      status.textContent = 'Opening draft…';
+      const raw = bytes(encodedKey.replace(/-/g, '+').replace(/_/g, '/'));
+      const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+      const html = new TextDecoder().decode(await readPart(0, key));
+      const urls = new Map();
+      window.privateView = {
+        objectUrl(id, mime) {
+          if (!urls.has(id)) {
+            const result = readPart(id, key)
+              .then(data => URL.createObjectURL(new Blob([data], { type: mime })))
+              .catch(error => { urls.delete(id); throw error; });
+            urls.set(id, result);
+          }
+          return urls.get(id);
+        },
+        section() {
+          return new URLSearchParams(location.hash.slice(1)).get('section') || '';
+        },
+        sectionUrl(section) {
+          const url = new URL(location.href);
+          const params = new URLSearchParams({key: encodedKey, section});
+          url.hash = params.toString();
+          return url.href;
+        }
+      };
+      document.open();
+      document.write(html);
+      document.close();
+    } catch (error) {
+      status.textContent = 'The draft could not be opened. Check the complete link and try again.';
+    }
+  })();
+  </script>
+</body>
+</html>
