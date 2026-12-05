@@ -12,6 +12,8 @@
     main { max-width: 32rem; margin: min(18vh, 8rem) auto; padding: 1.5rem; }
     h1 { font: 2.2rem/1.2 Georgia, serif; margin: 0 0 .75rem; }
     p { margin: 0; }
+    .media-view { display: grid; min-height: 100vh; place-items: center; background: #101010; }
+    .media-view video { width: 100%; max-height: 100vh; }
   </style>
 </head>
 <body>
@@ -70,7 +72,6 @@
       status.textContent = 'Opening draft…';
       const raw = bytes(encodedKey.replace(/-/g, '+').replace(/_/g, '/'));
       const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
-      const html = new TextDecoder().decode(await readPart(0, key));
       const urls = new Map();
       window.privateView = {
         objectUrl(id, mime) {
@@ -85,13 +86,29 @@
         section() {
           return new URLSearchParams(location.hash.slice(1)).get('section') || '';
         },
-        sectionUrl(section) {
+        linkTo(destination) {
           const url = new URL(location.href);
-          const params = new URLSearchParams({key: encodedKey, section});
+          const params = new URLSearchParams({key: encodedKey, ...destination});
           url.hash = params.toString();
           return url.href;
         }
       };
+      const media = fragment.get('media');
+      if (media !== null) {
+        if (!/^[1-9]\d*$/.test(media)) throw new Error('Invalid media part');
+        const player = document.createElement('video');
+        player.src = await privateView.objectUrl(media, 'video/mp4');
+        player.controls = true;
+        player.autoplay = true;
+        player.muted = true;
+        player.playsInline = true;
+        player.setAttribute('aria-label', 'Shared video');
+        document.title = 'Shared video';
+        document.body.className = 'media-view';
+        document.body.replaceChildren(player);
+        return;
+      }
+      const html = new TextDecoder().decode(await readPart(0, key));
       document.open();
       document.write(html);
       document.close();
