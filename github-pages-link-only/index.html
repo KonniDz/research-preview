@@ -26,12 +26,10 @@
     .opening #access-status::before { box-sizing: content-box; content: ""; width: .8rem; height: .8rem; border: 2px solid #c8cfd4; border-top-color: #233f9b; border-radius: 50%; }
     #access-screen.cover { position: fixed; inset: 0; z-index: 10; pointer-events: none; }
     #access-screen.cover .access-inner { animation: none; }
-    @media (prefers-reduced-motion: no-preference) {
-      .opening .access-inner { animation: loading-in 180ms ease 240ms both; }
-      @keyframes loading-in { from { opacity: 0; } to { opacity: 1; } }
-      .opening #access-status::before { animation: spin .9s linear infinite; }
-      @keyframes spin { to { transform: rotate(1turn); } }
-    }
+    .opening .access-inner { animation: loading-in 180ms ease 240ms both; }
+    @keyframes loading-in { from { opacity: 0; } to { opacity: 1; } }
+    .opening #access-status::before { animation: spin .9s linear infinite; }
+    @keyframes spin { to { transform: rotate(1turn); } }
     @media (max-width: 800px) { #access-screen.opening .access-inner { width: 91%; } }
     .media-view { display: grid; min-height: 100vh; place-items: center; background: #101010; }
     .media-view video { width: 100%; max-height: 100vh; }
@@ -80,7 +78,7 @@
     async function readPart(id, key) {
       const script = document.createElement('script');
       const filename = id === 0 && base.protocol !== 'file:'
-        ? 'part-0.js?v=5eb953eac246e468'
+        ? 'part-0.js?v=2eb5bfa3a78863af'
         : 'part-' + id + '.js';
       script.src = new URL(filename, base).href;
       script.referrerPolicy = 'no-referrer';
@@ -144,7 +142,7 @@
       }
       const html = new TextDecoder().decode(await readPart(0, key));
       // Keep the current loading frame above the document swap, including its opacity on fast opens.
-      const smoothEntry = matchMedia('(prefers-reduced-motion: no-preference)').matches && !!screen.animate;
+      const smoothEntry = typeof screen.animate === 'function';
       const style = document.getElementById('access-style');
       if (smoothEntry) {
         const inner = screen.querySelector('.access-inner');
