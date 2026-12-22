@@ -79,7 +79,7 @@
     async function readPart(id, key) {
       const script = document.createElement('script');
       const filename = id === 0 && base.protocol !== 'file:'
-        ? 'part-0.js?v=f2d31791254d4007'
+        ? 'part-0.js?v=ad7f949bf6912412'
         : 'part-' + id + '.js';
       script.src = new URL(filename, base).href;
       script.referrerPolicy = 'no-referrer';
